@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Europakartan – övningsprov</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly classroom quiz, clear and calm, big buttons for an 11-year-old
+   IDEA: the pull-down wall map in the classroom – no names, the teacher points
+   PICTURE: the label-free atlas map itself, large; the asked thing glows orange
+   COLOUR and TYPE: atlas sea blue + pale land, one hot orange pointer; Fredoka + Nunito
+   LAYOUT: map left (big), question card right; stacked map-then-card under 860px */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef4f8,#0d1620);--ink:light-dark(#14212c,#e7eef4);--mut:light-dark(#4f6272,#9fb2c2);
+--card:light-dark(#ffffff,#16222e);--line:light-dark(#d5e0e8,#2a3a48);
+--sea:light-dark(#a7d3ec,#173a55);--land:light-dark(#f2edd6,#3d4c41);--bord:light-dark(#b3a77f,#677d6c);
+--river:light-dark(#2f86c9,#69b6ee);--mount:light-dark(#8f6040,#c4966b);
+--hi:#ff5a2a;--ok:#16924d;--bad:#d63535;--okbg:light-dark(#e3f6ea,#123524);--badbg:light-dark(#fde7e7,#3d1a1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Fredoka,Nunito,sans-serif;font-weight:600;margin:0;line-height:1.1;text-wrap:balance}
+header{padding:20px max(3vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px}
+h1{font-size:clamp(28px,4vw,40px)}h1 b{color:var(--hi);font-weight:600}
+header p{margin:0;color:var(--mut)}
+.back{flex-basis:100%;color:var(--mut);font-weight:700;text-decoration:none;font-size:15px}.back:hover{color:var(--hi)}
+main{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr);gap:18px;padding:12px max(3vw,16px) 28px;max-width:1500px;margin:0 auto;align-items:start}
+.mapwrap{position:relative;height:clamp(340px,78vh,800px);background:var(--sea);border-radius:20px;overflow:hidden;box-shadow:0 1px 0 var(--line),0 10px 30px rgba(20,40,60,.12)}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block}
+#loading{position:absolute;inset:0;display:grid;place-items:center;font:600 20px Fredoka,sans-serif;color:var(--ink);text-align:center;padding:20px}
+.land path{fill:var(--land);stroke:var(--bord);stroke-width:.7;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.lake{fill:var(--sea);stroke:var(--river);stroke-width:.6;vector-effect:non-scaling-stroke}
+.riv{fill:none;stroke:var(--river);stroke-width:1.5;vector-effect:non-scaling-stroke;stroke-linecap:round;opacity:.75}
+.mnt{fill:none;stroke:var(--mount);stroke-linecap:round;stroke-linejoin:round;opacity:.28}
+.hi{animation:pulse 1.5s ease-in-out infinite}
+.hi path,.hi circle{fill:var(--hi)}
+.hi .l{fill:none;stroke:var(--hi);stroke-width:5;vector-effect:non-scaling-stroke;stroke-linecap:round}
+.hi .m{fill:none;stroke:var(--hi);stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+.hi .c{stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.seahi circle{fill:var(--hi);opacity:.8}
+.lbl{font:700 10px Nunito,sans-serif;fill:#14212c;paint-order:stroke;stroke:#fff;stroke-linejoin:round;text-anchor:middle;dominant-baseline:middle}
+#gSeaHi,#gMnt,#gLake,#gRiv,#gHi,#gLbl{pointer-events:none}
+.click #map{cursor:crosshair}
+.hint{margin:0;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--hi) 12%,transparent);font-weight:700}
+.mk{stroke:#fff;stroke-width:2.5;vector-effect:non-scaling-stroke}
+@keyframes pulse{50%{opacity:.5}}
+@media (prefers-reduced-motion:reduce){.hi{animation:none}}
+.panel{background:var(--card);border-radius:20px;padding:22px;box-shadow:0 1px 0 var(--line),0 10px 30px rgba(20,40,60,.08);display:grid;gap:14px}
+.panel h2{font-size:28px}
+.lab{margin:4px 0 0;font-weight:800;font-size:14px;color:var(--mut)}
+.cats{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px;border:2px solid var(--line);border-radius:999px;cursor:pointer;font-weight:700;user-select:none}
+.chip input{width:20px;height:20px;accent-color:var(--hi);margin:0}
+.chip small{color:var(--mut);font-weight:600}
+.chip:has(input:checked){border-color:var(--hi)}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{flex:1;min-height:44px;border:2px solid var(--line);background:none;color:var(--ink);border-radius:12px;font:700 17px Nunito,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{border-color:var(--hi);background:color-mix(in srgb,var(--hi) 12%,transparent)}
+button{font-family:inherit}
+button:focus-visible,.chip:has(input:focus-visible){outline:3px solid var(--river);outline-offset:2px}
+.big{min-height:56px;border:0;border-radius:14px;background:var(--hi);color:#fff;font:600 21px Fredoka,sans-serif;cursor:pointer;padding:0 20px}
+.big:disabled{background:var(--line);color:var(--mut);cursor:wait}
+.ghost{min-height:48px;border:2px solid var(--line);border-radius:14px;background:none;color:var(--ink);font:700 17px Nunito,sans-serif;cursor:pointer}
+.top{display:flex;justify-content:space-between;font-weight:800;color:var(--mut)}
+.bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--hi);transition:width .4s}
+.opts{display:grid;gap:10px}
+.opt{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 16px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:800 20px Nunito,sans-serif;text-align:left;cursor:pointer}
+.opt kbd{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:8px;background:var(--bg);font:700 15px Nunito,sans-serif;color:var(--mut)}
+.opt:hover:not(:disabled){border-color:var(--hi)}
+.opt:disabled{cursor:default}
+.opt.ok{border-color:var(--ok);background:var(--okbg)}.opt.bad{border-color:var(--bad);background:var(--badbg)}
+.fb{margin:0;min-height:1.5em;font-weight:600}.fb b{font-weight:800}.fb .y{color:var(--ok)}.fb .n{color:var(--bad)}
+.link{background:none;border:0;color:var(--mut);text-decoration:underline;cursor:pointer;font-size:15px;justify-self:start;min-height:44px;padding:0}
+.score{font:600 clamp(48px,8vw,72px)/1 Fredoka,sans-serif;color:var(--hi)}
+.miss{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.miss li{padding:4px 10px;border-radius:999px;background:var(--badbg);font-weight:700;font-size:15px}
+.note{font-size:14px;color:var(--mut);margin:0}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.mapwrap{height:clamp(280px,58vh,560px)}.panel{padding:18px}}
+</style>
+</head>
+<body>
+<header><a class="back" href="./">← Sverigekartan</a><h1>Europa<b>kartan</b></h1><p>Övningsprov i geografi, åk 5. Välj rätt namn på det som lyser – eller klicka själv ut var det ligger.</p></header>
+<main>
+<section class="mapwrap" aria-label="Karta över Europa utan namn">
+<svg id="map" viewBox="-1600 -1500 3600 2800" preserveAspectRatio="xMidYMid meet">
+<g class="seahi" id="gSeaHi"></g><g class="land" id="gLand"></g><g id="gMnt"></g><g id="gLake"></g><g id="gRiv"></g><g id="gHi"></g><g id="gLbl"></g>
+</svg>
+<div id="loading">Kartan laddas…</div>
+</section>
+<section class="panel">
+<div id="start" style="display:grid;gap:14px">
+<h2>Hur vill du spela?</h2>
+<div class="seg" id="mode"><button data-m="quiz" aria-pressed="true">Välj rätt svar</button><button data-m="click" aria-pressed="false">Klicka på kartan</button></div>
+<p class="lab">Vad vill du öva på?</p>
+<div class="cats" id="cats"></div>
+<p class="lab">Antal frågor</p>
+<div class="seg" id="count"><button data-n="10">10</button><button data-n="20" aria-pressed="true">20</button><button data-n="30">30</button><button data-n="999">Alla</button></div>
+<button id="go" class="big" disabled>Kartan laddas…</button>
+<p class="note" id="tip">Tips: du kan svara med tangenterna 1, 2 och 3 och gå vidare med Enter.</p>
+</div>
+<div id="play" hidden style="display:grid;gap:14px">
+<div class="top"><span id="qnum"></span><span id="qscore"></span></div>
+<div class="bar"><i id="barfill"></i></div>
+<h2 id="qtext"></h2>
+<div class="opts" id="opts"></div>
+<p class="hint" id="hint" hidden>Klicka på rätt ställe på kartan.</p>
+<p class="fb" id="fb" aria-live="polite"></p>
+<button id="next" class="big" hidden>Nästa fråga →</button>
+<button id="quit" class="link">Avsluta provet</button>
+</div>
+<div id="end" hidden style="display:grid;gap:14px">
+<h2 id="endmsg"></h2>
+<div class="score" id="endscore"></div>
+<p class="lab" id="misslab">Det här kan du öva mer på:</p>
+<ul class="miss" id="misslist"></ul>
+<button id="again" class="big">Öva på det jag missade</button>
+<button id="restart" class="ghost">Nytt prov</button>
+</div>
+</section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+const R=1000,D=Math.PI/180,L0=15*D,P0=52*D,sP0=Math.sin(P0),cP0=Math.cos(P0),KM=R/6371;
+function proj(lon,lat){const l=lon*D-L0,p=lat*D,cp=Math.cos(p),sp=Math.sin(p),cl=Math.cos(l);const den=1+sP0*sp+cP0*cp*cl;if(den<1e-6)return null;const k=Math.sqrt(2/den);return[R*k*cp*Math.sin(l),-R*k*(cP0*sp-sP0*cp*cl)]}
+const f1=p=>p[0].toFixed(1)+' '+p[1].toFixed(1);
+function smooth(pts,closed){const p=pts.map(a=>proj(a[0],a[1])),n=p.length;const g=i=>closed?p[(i+n)%n]:p[Math.max(0,Math.min(n-1,i))];let d='M'+f1(p[0]);const end=closed?n:n-1;for(let i=0;i<end;i++){const p0=g(i-1),q1=g(i),q2=g(i+1),p3=g(i+2);d+='C'+f1([q1[0]+(q2[0]-p0[0])/6,q1[1]+(q2[1]-p0[1])/6])+' '+f1([q2[0]-(p3[0]-q1[0])/6,q2[1]-(p3[1]-q1[1])/6])+' '+f1(q2)}return d+(closed?'Z':'')}
+
+// ---------- Innehåll ----------
+const COUNTRIES=[['Ryssland','RUS','RU','643','Russia','Moskva'],['Ukraina','UKR','UA','804','Ukraine','Kiev'],['Frankrike','FRA','FR','250','France','Paris'],['Spanien','ESP','ES','724','Spain','Madrid'],['Sverige','SWE','SE','752','Sweden','Stockholm'],['Tyskland','DEU','DE','276','Germany','Berlin'],['Finland','FIN','FI','246','Finland','Helsingfors'],['Norge','NOR','NO','578','Norway','Oslo'],['Polen','POL','PL','616','Poland','Warszawa'],['Italien','ITA','IT','380','Italy','Rom'],['Storbritannien','GBR','GB','826','United Kingdom','London'],['Rumänien','ROU','RO','642','Romania','Bukarest'],['Belarus','BLR','BY','112','Belarus','Minsk'],['Grekland','GRC','GR','300','Greece','Aten'],['Danmark','DNK','DK','208','Denmark','Köpenhamn'],['Island','ISL','IS','352','Iceland','Reykjavik'],['Portugal','PRT','PT','620','Portugal','Lissabon']];
+const EXTRA=[['MDA','MD','498','Moldova'],['BGR','BG','100','Bulgaria'],['TUR','TR','792','Turkey'],['CYP','CY','196','Cyprus'],['LTU','LT','440','Lithuania'],['MLT','MT','470','Malta'],['CYN','','','N. Cyprus'],['CYN','','','Northern Cyprus']];
+const LABEL_FIX={RUS:[40,57],NOR:[8.6,61.2]};
+const CAPITALS=[['Moskva',37.62,55.75,'Ryssland'],['London',-0.13,51.51,'Storbritannien'],['Paris',2.35,48.86,'Frankrike'],['Berlin',13.4,52.52,'Tyskland'],['Madrid',-3.7,40.42,'Spanien'],['Rom',12.5,41.9,'Italien'],['Kiev',30.52,50.45,'Ukraina'],['Stockholm',18.07,59.33,'Sverige'],['Oslo',10.75,59.91,'Norge'],['Köpenhamn',12.57,55.68,'Danmark'],['Helsingfors',24.94,60.17,'Finland'],['Reykjavik',-21.94,64.15,'Island'],['Warszawa',21.01,52.23,'Polen'],['Wien',16.37,48.21,'Österrike'],['Budapest',19.04,47.5,'Ungern'],['Bukarest',26.1,44.43,'Rumänien'],['Aten',23.73,37.98,'Grekland'],['Lissabon',-9.14,38.72,'Portugal'],['Minsk',27.56,53.9,'Belarus']];
+const RIVERS=[
+['Volga','Europas längsta flod. Den rinner ut i Kaspiska havet.',[[32.8,57.25],[34.3,56.3],[35.9,56.86],[37.2,56.73],[38.4,57.53],[38.85,58.05],[39.9,57.63],[40.93,57.77],[42.1,57.45],[44,56.33],[47.25,56.13],[49.1,55.8],[48.8,55],[48.4,54.3],[49.4,53.5],[50.1,53.2],[48.5,53.1],[46,51.53],[44.5,48.7],[46.5,47.5],[48.05,46.35],[49,45.9]]],
+['Donau','Rinner genom tio länder och ut i Svarta havet.',[[8.5,47.95],[10,48.4],[11.4,48.77],[12.1,49.02],[13.47,48.57],[14.29,48.31],[16.37,48.21],[17.1,48.14],[18.75,47.8],[19.05,47.5],[18.9,46.2],[19,45.35],[19.85,45.25],[20.45,44.82],[22.5,44.65],[22.87,43.99],[24.5,43.7],[25.95,43.85],[27.25,44.12],[28.03,44.33],[27.97,45.27],[28.05,45.43],[28.8,45.17],[29.65,45.15]]],
+['Rhen','Rinner från Alperna och ut i Nordsjön.',[[8.67,46.63],[9.53,46.85],[9.55,47.45],[9.2,47.65],[8.63,47.68],[7.59,47.56],[7.8,48.58],[8.3,49],[8.45,49.5],[8.27,50],[7.9,49.97],[7.6,50.36],[7.1,50.73],[6.96,50.94],[6.77,51.23],[6.75,51.43],[6.25,51.83],[5.9,51.9],[4.48,51.92],[4.1,51.98]]],
+['Dnepr','Rinner genom Ryssland, Belarus och Ukraina ut i Svarta havet.',[[33.6,55.85],[32.05,54.78],[30.4,54.5],[30.33,53.9],[30.4,52.36],[30.8,51.95],[30.52,50.45],[33.4,49.07],[35.05,48.47],[35.15,47.85],[34.4,47.57],[32.6,46.63],[31.8,46.55]]]];
+const LAKES=[
+['Vänern','Sveriges största sjö – och den största sjön i hela EU.',[[12.33,58.38],[12.5,58.48],[12.42,58.65],[12.48,58.82],[12.62,58.95],[12.7,59.05],[12.95,59.1],[13.05,59.25],[13.25,59.32],[13.5,59.38],[13.75,59.32],[14.05,59.28],[14,59.12],[13.85,58.95],[13.85,58.75],[13.7,58.65],[13.5,58.62],[13.3,58.55],[13.15,58.52],[13.05,58.62],[12.85,58.72],[12.75,58.6],[12.62,58.48],[12.45,58.38]]],
+['Vättern','Sveriges näst största sjö. Jönköping ligger vid södra änden.',[[14.15,57.78],[14.47,58.02],[14.62,58.28],[14.9,58.45],[15.05,58.54],[14.95,58.75],[14.88,58.88],[14.7,58.78],[14.55,58.62],[14.5,58.53],[14.29,58.3],[14.2,58.1],[14.08,57.92]]],
+['Mälaren','Sveriges tredje största sjö. Stockholm ligger där Mälaren möter Östersjön.',[[16,59.5],[16.3,59.55],[16.55,59.6],[16.9,59.55],[17.2,59.58],[17.5,59.62],[17.75,59.55],[17.95,59.38],[17.85,59.3],[17.55,59.28],[17.25,59.36],[17,59.38],[16.7,59.35],[16.4,59.4],[16.15,59.43]]],
+['Hjälmaren','Sveriges fjärde största sjö. Den ligger nära Örebro.',[[15.3,59.25],[15.6,59.3],[15.95,59.28],[16.25,59.25],[16.2,59.18],[15.85,59.15],[15.5,59.17],[15.32,59.2]]],
+['Storsjön','Ligger i Jämtland. Staden Östersund ligger vid sjön.',[[14.55,63.35],[14.7,63.22],[14.62,63.1],[14.5,62.95],[14.35,62.85],[14.2,62.95],[14.3,63.08],[14.45,63.2]]]];
+const SEAS=[
+['Östersjön','Havet öster om Sverige. Vattnet är bräckt – lite salt.','europe',[[19,57,190],[17,55.6,130],[20.5,58.6,130],[14.5,55,90],[21.3,55.9,90],[23.5,59.7,80],[26.5,60,60]]],
+['Bottniska viken','Norra delen av Östersjön, mellan Sverige och Finland.','sweden',[[19.5,61.5,120],[20.3,62.9,100],[22.5,64.2,100],[24,65.2,80]]],
+['Nordsjön','Ligger mellan Storbritannien, Norge, Danmark och Tyskland.','europe',[[3,56,240],[3,53.5,130],[5,58,110],[1.5,58.5,140]]],
+['Skagerrak','Havet mellan Norge och Danmarks nordspets.','sweden',[[9.3,57.85,60],[10.4,58.6,40],[8.3,57.6,45]]],
+['Kattegatt','Havet mellan Sverige och Danmark, utanför Göteborg.','sweden',[[11.4,56.9,55],[11.7,57.4,35],[11.2,56.4,30]]],
+['Atlanten','Världens näst största ocean.','europe',[[-18,50,650],[-22,58,550],[-15,42,400]]],
+['Norska havet','Havet väster om Norge.','europe',[[3,66,420],[9,69,280]]],
+['Barents hav','Havet norr om Norge och Ryssland.','europe',[[40,72.5,380],[30,72.5,190]]],
+['Medelhavet','Ligger mellan Europa och Afrika.','europe',[[5,40,320],[17.5,35,320],[25,34.5,240],[30,33.5,170],[11,39.5,170],[3,37.5,190],[-2,36.5,110],[16,43,110],[24.5,38.5,130],[14,36,140]]],
+['Svarta havet','Ligger mellan Europa och Asien. Donau rinner ut här.','europe',[[34,43.3,290],[30.5,43.5,140],[39,42.5,120]]],
+['Kaspiska havet','Världens största sjö, fast den kallas hav. Volga rinner ut här.','europe',[[50.5,42,240],[51,39,170],[50,45.3,170],[51.5,37.8,110]]]];
+const MOUNTS=[
+['Alperna','Högsta toppen är Mont Blanc på gränsen mellan Frankrike och Italien.',160,[[7.3,44],[6.6,44.6],[6.9,45.6],[7.8,46],[8.7,46.5],[10.2,46.6],[11.8,47],[13.2,47.1],[14.6,47.4],[15.9,47.7]]],
+['Pyrenéerna','Bildar gränsen mellan Spanien och Frankrike.',90,[[-1.7,43.1],[-0.5,42.8],[0.7,42.6],[1.8,42.5],[3,42.45]]],
+['Karpaterna','En bågformad bergskedja, största delen ligger i Rumänien.',100,[[17.3,48.4],[19,49.2],[20.5,49.25],[22.5,49],[24,48.2],[25.3,47.6],[25.8,46.5],[26.2,45.6],[25,45.4],[23.5,45.3],[22.5,45]]],
+['Uralbergen','Räknas som gränsen mellan Europa och Asien.',120,[[65.5,68],[60.5,65],[59.2,62],[59.3,59.5],[59.6,57],[58.9,55],[58.5,53],[58.6,51.5]]],
+['Skanderna','Fjällkedjan mellan Sverige och Norge. Sveriges högsta berg, Kebnekaise, ligger här.',140,[[7.5,59.5],[8,61],[9.5,62.2],[11.5,63],[13,64],[14.5,66],[16.5,67.6],[18.5,68.6],[21,69.5],[24,70.2]]],
+['Apenninerna','Går genom nästan hela Italien, som en ryggrad.',70,[[8.5,44.4],[10.5,44.2],[12.3,43.4],[13.4,42.4],[14.5,41.5],[15.6,40.4],[16.2,39.2]]],
+['Kaukasus','Ligger mellan Svarta havet och Kaspiska havet. Där finns Elbrus.',90,[[37.5,44.5],[40.5,43.5],[42.5,43.2],[44.5,42.7],[46.5,41.9],[49,40.8]]]];
+const CONTS=[['Afrika','Världens näst största världsdel.',[18,12]],['Asien','Världens största världsdel.',[62,44]]];
+const CONT_POOL=['Afrika','Asien','Europa','Nordamerika','Sydamerika','Oceanien'];
+const EXTRA_NAMES={flod:['Seine','Elbe','Themsen','Loire','Oder'],sjo:['Siljan','Torneträsk','Ladoga']};
+const CATS=[['land','Länder','Vilket land är markerat?'],['varld','Världsdelar','Vilken världsdel är markerad?'],['flod','Floder','Vilken flod är markerad?'],['sjo','Sjöar i Sverige','Vilken sjö är markerad?'],['hav','Hav','Vilket hav är markerat?'],['berg','Bergskedjor','Vilken bergskedja är markerad?'],['stad','Huvudstäder','Vilken huvudstad är markerad?']];
+
+// ---------- Vyer ----------
+function viewFrom(pts,pad){const p=pts.map(a=>proj(a[0],a[1]));const xs=p.map(a=>a[0]),ys=p.map(a=>a[1]);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);const w=x1-x0,h=y1-y0;return[x0-w*pad,y0-h*pad,w*(1+2*pad),h*(1+2*pad)]}
+const VIEWS={europe:viewFrom([[-24,64],[-10,36],[48,37],[58,70],[30,72],[20,34],[55,44]],.03),sweden:viewFrom([[8,55.2],[24,69.3],[29,62],[11,64]],.04),wide:viewFrom([[-22,8],[50,2],[78,45],[62,70],[-24,64],[20,-2]],.02)};
+const svg=$('map');let vb=VIEWS.europe.slice(),target=vb.slice(),anim=0;
+const setVB=v=>svg.setAttribute('viewBox',v.map(n=>n.toFixed(1)).join(' '));setVB(vb);
+function goView(name){const from=vb.slice(),to=VIEWS[name];target=to;const t0=performance.now(),dur=matchMedia('(prefers-reduced-motion: reduce)').matches?0:700;cancelAnimationFrame(anim);const step=t=>{let k=dur?Math.min(1,(t-t0)/dur):1;k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;vb=from.map((a,i)=>a+(to[i]-a)*k);setVB(vb);if(k<1)anim=requestAnimationFrame(step)};anim=requestAnimationFrame(step)}
+
+// ---------- Ladda landgränser ----------
+const lookup={};
+for(const c of COUNTRIES){[c[1],c[2],c[3],c[4].toLowerCase()].forEach(k=>k&&(lookup[k]=c[1]))}
+for(const c of EXTRA){[c[0],c[1],c[2],c[3].toLowerCase()].forEach(k=>k&&(lookup[k]=c[0]))}
+const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+const timeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
+async function ensureTopo(){if(window.topojson&&topojson.feature)return;for(const u of['https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js','https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js']){try{await timeout(loadScript(u),15000);if(window.topojson)return}catch(e){}}throw new Error('topojson')}
+const SOURCES=[
+async()=>{await ensureTopo();const t=await timeout(fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),25000);return topojson.feature(t,t.objects.countries).features.map(f=>({id:f.id,name:f.properties&&f.properties.name,g:f.geometry}))},
+async()=>{await ensureTopo();const m=await timeout(import('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json/+esm'),25000);const t=m.default||m;return topojson.feature(t,t.objects.countries).features.map(f=>({id:f.id,name:f.properties&&f.properties.name,g:f.geometry}))},
+...['https://cdn.jsdelivr.net/npm/@amcharts/amcharts5-geodata@5.1.4/worldLow.js','https://unpkg.com/@amcharts/amcharts5-geodata@5.1.4/worldLow.js','https://cdn.jsdelivr.net/npm/@amcharts/amcharts5-geodata@5/worldLow.js'].map(u=>async()=>{const m=await timeout(import(u),25000);return(m.default||m).features.map(f=>({id:f.id||(f.properties&&f.properties.id),name:f.properties&&f.properties.name,g:f.geometry}))}),
+async()=>{await ensureTopo();await timeout(loadScript('https://cdnjs.cloudflare.com/ajax/libs/d3/3.5.17/d3.min.js'),15000);await timeout(loadScript('https://cdnjs.cloudflare.com/ajax/libs/datamaps/0.5.9/datamaps.world.min.js'),20000);const t=Datamap.prototype.worldTopo;return topojson.feature(t,t.objects.world).features.map(f=>({id:f.id,name:f.properties&&f.properties.name,g:f.geometry}))}];
+async function loadGeo(){for(const s of SOURCES){try{const r=await s();if(r&&r.length>50)return r}catch(e){console.warn('Kartkälla misslyckades',e)}}return null}
+
+const feats=[];// {code,d,lon,lat,lx,ly}
+function buildLand(list){
+  let html='';
+  for(const f of list){
+    if(!f.g)continue;const polys=f.g.type==='Polygon'?[f.g.coordinates]:f.g.type==='MultiPolygon'?f.g.coordinates:[];
+    let d='',best=null,bestA=0;
+    for(const poly of polys){
+      if(!poly[0].some(p=>p[0]>-45&&p[0]<110&&p[1]>-40))continue;
+      for(let r=0;r<poly.length;r++){
+        const pts=poly[r].map(p=>proj(p[0],p[1])).filter(Boolean);if(pts.length<3)continue;
+        d+='M'+pts.map(f1).join('L')+'Z';
+        if(r===0){let a=0,cx=0,cy=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length],c=p[0]*q[1]-q[0]*p[1];a+=c;cx+=(p[0]+q[0])*c;cy+=(p[1]+q[1])*c}
+          if(Math.abs(a)>bestA){bestA=Math.abs(a);best={x:cx/(3*a),y:cy/(3*a),ring:poly[0]}}}
+      }
+    }
+    if(!d)continue;
+    const code=lookup[String(f.id)]||lookup[(f.name||'').toLowerCase()]||null;
+    let lon=0,lat=0;for(const p of best.ring){lon+=p[0];lat+=p[1]}lon/=best.ring.length;lat/=best.ring.length;
+    html+=`<path d="${d}" fill-rule="evenodd" data-i="${feats.length}"/>`;
+    feats.push({code,d,lon,lat,lx:best.x,ly:best.y});
+  }
+  $('gLand').innerHTML=html;
+}
+function isAfrica(f){if(['MLT','CYP','CYN'].includes(f.code))return false;const{lon,lat}=f;return lat<37.5&&lat>-40&&lon>-26&&lon<52&&!(lon>34.3&&lat>29)&&!(lon>39.5&&lat>12)&&!(lat>34.5&&lon>12)}
+function isAsia(f){if(['RUS','UKR','BLR','MDA','ROU','BGR','TUR','CYP','CYN','LTU'].includes(f.code))return false;const{lon,lat}=f;if(lat>34&&lat<36&&lon>32&&lon<35)return false;return lon>25&&lon<150&&lat>-11&&lat<56&&!isAfrica(f)&&!(lon>140)}
+
+function drawStatic(){
+  $('gMnt').innerHTML=MOUNTS.map(m=>`<path class="mnt" d="${smooth(m[3])}" stroke-width="${(m[2]*KM).toFixed(1)}"/>`).join('');
+  $('gLake').innerHTML=LAKES.map(l=>`<path class="lake" d="${smooth(l[2],true)}"/>`).join('');
+  $('gRiv').innerHTML=RIVERS.map(r=>`<path class="riv" d="${smooth(r[2])}"/>`).join('');
+}
+
+// ---------- Frågor ----------
+let ITEMS=[];
+function buildItems(){
+  const it=[],P=pts=>pts.map(p=>proj(p[0],p[1]));
+  for(const c of COUNTRIES){const fs=feats.filter(f=>f.code===c[1]);if(!fs.length)continue;const fx=LABEL_FIX[c[1]];const big=fs.reduce((a,b)=>a.d.length>b.d.length?a:b);
+    it.push({cat:'land',name:c[0],fact:`Huvudstad: ${c[5]}.`,view:'europe',lab:fx?proj(fx[0],fx[1]):[big.lx,big.ly],set:new Set(fs.map(f=>feats.indexOf(f))),hi:`<path d="${fs.map(f=>f.d).join('')}" fill-rule="evenodd" class="c"/>`})}
+  for(const c of CONTS){const fs=feats.filter(c[0]==='Afrika'?isAfrica:isAsia);if(fs.length<5)continue;it.push({cat:'varld',name:c[0],fact:c[1],view:'wide',lab:proj(...c[2]),pool:CONT_POOL,set:new Set(fs.map(f=>feats.indexOf(f))),hi:`<path d="${fs.map(f=>f.d).join('')}" fill-rule="evenodd" class="c" style="opacity:.85"/>`})}
+  for(const r of RIVERS){const m=r[2][Math.floor(r[2].length/2)];it.push({cat:'flod',name:r[0],fact:r[1],view:'europe',lab:proj(m[0]+1.5,m[1]+.6),line:P(r[2]),hi:`<path class="l" d="${smooth(r[2])}"/>`})}
+  for(const l of LAKES){const n=l[2].length;const c=l[2].reduce((a,p)=>[a[0]+p[0]/n,a[1]+p[1]/n],[0,0]);it.push({cat:'sjo',name:l[0],fact:l[1],view:'sweden',lab:proj(c[0]+1.3,c[1]+.25),poly:P(l[2]),hi:`<path class="c" d="${smooth(l[2],true)}"/>`})}
+  for(const s of SEAS){it.push({cat:'hav',name:s[0],fact:s[1],view:s[2],lab:proj(s[3][0][0],s[3][0][1]),blobs:s[3].map(b=>[...proj(b[0],b[1]),b[2]*KM]),sea:s[3].map(b=>{const p=proj(b[0],b[1]);return`<circle cx="${f1(p).replace(' ','" cy="')}" r="${(b[2]*KM).toFixed(1)}"/>`}).join('')})}
+  for(const m of MOUNTS){const p=m[3][Math.floor(m[3].length/2)];it.push({cat:'berg',name:m[0],fact:m[1],view:'europe',lab:proj(p[0],p[1]-1.6),line:P(m[3]),w:m[2]*KM,hi:`<path class="m" d="${smooth(m[3])}" stroke-width="${(m[2]*KM).toFixed(1)}"/>`})}
+  for(const c of CAPITALS){it.push({cat:'stad',name:c[0],fact:`${c[0]} är huvudstad i ${c[3]}.`,view:'europe',pt:proj(c[1],c[2]),lab:proj(c[1],c[2]+1.1)})}
+  ITEMS=it;
+}
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function showHighlight(it){
+  const w=VIEWS[it.view][2];
+  $('gSeaHi').innerHTML=it.sea||'';
+  if(it.pt){const r=w*.008,x=it.pt[0].toFixed(1),y=it.pt[1].toFixed(1);
+    $('gHi').innerHTML=`<g><circle cx="${x}" cy="${y}" r="${r*2.6}" style="fill:none;stroke:var(--hi);stroke-width:3;vector-effect:non-scaling-stroke"><animate attributeName="r" values="${r*1.4};${r*3.2};${r*1.4}" dur="1.6s" repeatCount="indefinite"/></circle><circle class="c" cx="${x}" cy="${y}" r="${r}" style="fill:var(--hi)"/></g>`}
+  else $('gHi').innerHTML=it.hi?`<g class="hi">${it.hi}</g>`:'';
+  if(it.sea)$('gSeaHi').classList.add('hi');
+  $('gLbl').innerHTML='';
+}
+function showLabel(it){const w=VIEWS[it.view][2],fs=w*.03;const t=document.createElementNS(NS,'text');t.setAttribute('class','lbl');t.setAttribute('x',it.lab[0].toFixed(1));t.setAttribute('y',it.lab[1].toFixed(1));t.setAttribute('font-size',fs.toFixed(1));t.setAttribute('stroke-width',(fs*.22).toFixed(1));t.textContent=it.name;$('gLbl').replaceChildren(t)}
+
+// ---------- Spelet ----------
+let N=20,MODE='quiz',Q=[],qi=0,score=0,missed=[],answered=false;
+const CLICKQ={land:n=>`Klicka på ${n}.`,varld:n=>`Klicka på ${n}.`,flod:n=>`Klicka på floden ${n}.`,sjo:n=>`Klicka på ${n}.`,hav:n=>`Klicka på ${n}.`,berg:n=>`Klicka på ${n}.`,stad:n=>`Var ligger ${n}? Klicka på kartan.`};
+$('cats').innerHTML=CATS.map(c=>`<label class="chip"><input type="checkbox" value="${c[0]}" checked> ${c[1]} <small id="n-${c[0]}"></small></label>`).join('');
+function seg(id,fn){const bs=[...$(id).querySelectorAll('button')];for(const b of bs)b.onclick=()=>{for(const x of bs)x.setAttribute('aria-pressed',x===b);fn(b)}}
+seg('count',b=>N=+b.dataset.n);
+seg('mode',b=>{MODE=b.dataset.m;$('tip').textContent=MODE==='click'?'Tips: du har lite marginal – det räcker att klicka nära rätt ställe. Gå vidare med Enter.':'Tips: du kan svara med tangenterna 1, 2 och 3 och gå vidare med Enter.'});
+const chosen=()=>[...$('cats').querySelectorAll('input:checked')].map(i=>i.value);
+$('cats').addEventListener('change',()=>{$('go').disabled=!ITEMS.length||!chosen().length});
+function screen(s){for(const id of['start','play','end'])$(id).hidden=id!==s;document.body.classList.toggle('click',s==='play'&&MODE==='click')}
+function startQuiz(list){Q=shuffle(list).slice(0,N);qi=0;score=0;missed=[];screen('play');ask()}
+$('go').onclick=()=>{const c=chosen();startQuiz(ITEMS.filter(i=>c.includes(i.cat)))};
+function ask(){
+  answered=false;const it=Q[qi];const cat=CATS.find(c=>c[0]===it.cat);
+  $('qnum').textContent=`Fråga ${qi+1} av ${Q.length}`;$('qscore').textContent=`${score} rätt`;$('barfill').style.width=(qi/Q.length*100)+'%';
+  $('fb').innerHTML='';$('next').hidden=true;
+  $('gSeaHi').classList.remove('hi');goView(it.view);
+  if(MODE==='click'){
+    $('qtext').textContent=CLICKQ[it.cat](it.name);$('opts').innerHTML='';$('opts').hidden=true;$('hint').hidden=false;
+    $('gHi').innerHTML='';$('gSeaHi').innerHTML='';$('gLbl').innerHTML='';return;
+  }
+  $('opts').hidden=false;$('hint').hidden=true;
+  $('qtext').textContent=cat[2];showHighlight(it);
+  let pool=it.pool||ITEMS.filter(x=>x.cat===it.cat).map(x=>x.name).concat(EXTRA_NAMES[it.cat]||[]);
+  pool=[...new Set(pool)].filter(n=>n!==it.name);
+  const opts=shuffle([it.name,...shuffle(pool).slice(0,2)]);
+  $('opts').innerHTML=opts.map((o,i)=>`<button class="opt" data-v="${o}"><kbd>${i+1}</kbd><span>${o}</span></button>`).join('');
+  for(const b of $('opts').children)b.onclick=()=>answer(b);
+}
+function reveal(it,ok,extra){
+  if(ok)score++;else missed.push(it);
+  $('fb').innerHTML=(ok?'<b class="y">Rätt!</b> ':(MODE==='click'?'<b class="n">Inte riktigt.</b> Så här ligger <b></b>. ':'<b class="n">Inte riktigt.</b> Rätt svar är <b></b>. '))+'<span></span>';
+  if(!ok)$('fb').querySelector('b:not(.n)').textContent=it.name;
+  $('fb').querySelector('span').textContent=(extra?extra+' ':'')+it.fact;
+  $('qscore').textContent=`${score} rätt`;
+  $('next').textContent=qi+1<Q.length?'Nästa fråga →':'Se resultatet →';$('next').hidden=false;$('next').focus({preventScroll:true});
+}
+function answer(b){
+  if(answered)return;answered=true;const it=Q[qi],ok=b.dataset.v===it.name;
+  for(const x of $('opts').children){x.disabled=true;if(x.dataset.v===it.name)x.classList.add('ok')}
+  if(!ok)b.classList.add('bad');
+  showLabel(it);reveal(it,ok);
+}
+// --- klickläget ---
+function segDist(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;let t=l?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
+function lineDist(p,pts,closed){let m=Infinity;for(let i=0;i<pts.length-1;i++)m=Math.min(m,segDist(p,pts[i],pts[i+1]));if(closed)m=Math.min(m,segDist(p,pts[pts.length-1],pts[0]));return m}
+function inPoly(p,pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function hitsFeature(e,set){
+  for(const [dx,dy] of [[0,0],[9,0],[-9,0],[0,9],[0,-9],[6,6],[-6,6],[6,-6],[-6,-6]]){
+    const el=document.elementFromPoint(e.clientX+dx,e.clientY+dy);const pth=el&&el.closest&&el.closest('#gLand path');
+    if(pth&&set.has(+pth.dataset.i))return true}
+  return false}
+svg.addEventListener('click',e=>{
+  if(MODE!=='click'||answered||$('play').hidden||!Q.length)return;
+  const m=svg.getScreenCTM();if(!m)return;
+  const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse()),p=[pt.x,pt.y],px=1/m.a;// enheter per skärmpixel
+  const it=Q[qi];let ok=false,extra='';
+  if(it.set)ok=hitsFeature(e,it.set);
+  else if(it.cat==='flod')ok=lineDist(p,it.line)<16*px;
+  else if(it.cat==='berg')ok=lineDist(p,it.line)<it.w/2+12*px;
+  else if(it.cat==='sjo')ok=inPoly(p,it.poly)||lineDist(p,it.poly,true)<14*px;
+  else if(it.cat==='hav')ok=it.blobs.some(b=>Math.hypot(p[0]-b[0],p[1]-b[1])<b[2]+8*px);
+  else if(it.pt){const d=Math.hypot(p[0]-it.pt[0],p[1]-it.pt[1]);ok=d<Math.max(22*px,70*KM);if(!ok)extra=`Du klickade ungefär ${Math.round(d/KM/10)*10} km bort.`}
+  answered=true;showHighlight(it);showLabel(it);
+  const r=7*px,mk=document.createElementNS(NS,'circle');mk.setAttribute('class','mk');mk.setAttribute('cx',p[0]);mk.setAttribute('cy',p[1]);mk.setAttribute('r',r);mk.style.fill=ok?'var(--ok)':'var(--bad)';$('gLbl').appendChild(mk);
+  reveal(it,ok,extra);
+});
+$('next').onclick=()=>{if(++qi<Q.length)ask();else finish()};
+$('quit').onclick=()=>{Q=Q.slice(0,qi+(answered?1:0));if(Q.length)finish();else{screen('start');clearMap()}};
+function clearMap(){$('gHi').innerHTML='';$('gSeaHi').innerHTML='';$('gLbl').innerHTML='';goView('europe')}
+function finish(){
+  screen('end');clearMap();const pct=score/Q.length;
+  $('endscore').textContent=`${score} av ${Q.length}`;
+  $('endmsg').textContent=pct>=.9?'Toppen! Du är redo för provet.':pct>=.7?'Bra jobbat! Öva lite till på det du missade.':'Fortsätt öva – det går bättre för varje gång!';
+  $('misslist').innerHTML='';for(const m of missed){const li=document.createElement('li');li.textContent=m.name;$('misslist').appendChild(li)}
+  $('misslab').hidden=$('again').hidden=!missed.length;
+}
+$('again').onclick=()=>{const m=missed.slice();N=Math.max(N,m.length);startQuiz(m)};
+$('restart').onclick=()=>screen('start');
+document.addEventListener('keydown',e=>{if($('play').hidden)return;if(MODE==='quiz'&&!answered&&['1','2','3'].includes(e.key)){const b=$('opts').children[+e.key-1];if(b)answer(b)}else if(answered&&e.key==='Enter'&&document.activeElement!==$('next')){e.preventDefault();$('next').click()}});
+
+drawStatic();
+loadGeo().then(list=>{
+  if(!list){$('loading').textContent='Kartan kunde inte laddas. Kontrollera internetanslutningen och ladda om sidan.';$('go').textContent='Kartan saknas';return}
+  buildLand(list);buildItems();$('loading').remove();
+  for(const c of CATS)$('n-'+c[0]).textContent=ITEMS.filter(i=>i.cat===c[0]).length;
+  $('go').disabled=false;$('go').textContent='Starta provet';
+});
+}
+</script>
+</body>
+</html>
